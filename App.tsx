@@ -1,3 +1,4 @@
+import "./src/firebase";
 import { DotGothic16_400Regular } from '@expo-google-fonts/dotgothic16';
 import { IBMPlexMono_400Regular, IBMPlexMono_500Medium, IBMPlexMono_600SemiBold } from '@expo-google-fonts/ibm-plex-mono';
 import { Silkscreen_400Regular } from '@expo-google-fonts/silkscreen';
