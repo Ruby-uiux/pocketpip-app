@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { addDays, CATS, CatId, CURRENCIES, fmtNum, freshState, key, moodFor, num, ratioOn, todayKey, uid, WEEKDAYS } from './logic';
+import { useAuth } from './auth';
 import { useStore } from './store';
 import { fonts, useTheme } from './theme';
 import { Btn, Chip, Cta, Err, Field, Input, Note } from './ui';
@@ -93,6 +94,24 @@ export function LogSheet({ visible, onClose, onSaved }: { visible: boolean; onCl
   );
 }
 
+function AccountBox({ onClose }: { onClose: () => void }) {
+  const t = useTheme();
+  const { user, logout } = useAuth();
+  const { cloud } = useStore();
+  const status = cloud === 'synced' ? 'Synced to your account' : cloud === 'error' ? 'Couldn’t reach the cloud, saved on this device' : 'Connecting…';
+  return (
+    <View style={{ borderTopWidth: 1, borderStyle: 'dashed', borderColor: t.line, paddingTop: 12, gap: 8 }}>
+      <Text style={{ fontFamily: fonts.pixel, fontSize: 12, color: t.muted }}>ACCOUNT</Text>
+      <View>
+        {user?.displayName ? <Text style={{ fontFamily: fonts.bodyBold, fontSize: 14, color: t.ink }}>{user.displayName}</Text> : null}
+        <Text style={{ fontFamily: fonts.body, fontSize: 12, color: t.muted }}>{user?.email}</Text>
+      </View>
+      <Note>{status}.</Note>
+      <Btn label="Log out" onPress={() => { onClose(); logout().catch(() => {}); }} />
+    </View>
+  );
+}
+
 export function SettingsSheet({ visible, onClose, onReset }: { visible: boolean; onClose: () => void; onReset: () => void }) {
   // the form mounts fresh each time the sheet opens, so it always starts from the saved values
   return (
@@ -135,7 +154,7 @@ function SettingsForm({ onClose, onReset }: { onClose: () => void; onReset: () =
       <Err>{err}</Err>
       <Cta label="Save settings" onPress={saveIt} />
       <Btn label={confirmReset ? 'Tap again to erase all data' : 'Start fresh (erase everything)'} danger={confirmReset} onPress={reset} />
-      <Note>Saved on this device.</Note>
+      <AccountBox onClose={onClose} />
     </>
   );
 }

@@ -16,6 +16,8 @@ import Shop from './src/screens/Shop';
 import Today from './src/screens/Today';
 import Week from './src/screens/Week';
 import { LogSheet, SettingsSheet } from './src/sheets';
+import { AuthProvider, useAuth } from './src/auth';
+import AuthScreen from './src/screens/AuthScreen';
 import { StoreProvider, useStore } from './src/store';
 import { dark, fonts, light, ThemeCtx, useTheme } from './src/theme';
 import { SampleBanner } from './src/ui';
@@ -153,10 +155,25 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <ThemeCtx.Provider value={theme}>
-        <StoreProvider>
-          {loaded ? <Main /> : <View style={{ flex: 1, backgroundColor: theme.bg }} />}
-        </StoreProvider>
+        <AuthProvider>
+          {loaded ? <Root /> : <View style={{ flex: 1, backgroundColor: theme.bg }} />}
+        </AuthProvider>
       </ThemeCtx.Provider>
     </SafeAreaProvider>
+  );
+}
+
+/** Signed out → Register / Log in. Signed in → that account's budget. */
+function Root() {
+  const t = useTheme();
+  const { user, initializing } = useAuth();
+  if (initializing) {
+    return <View style={{ flex: 1, backgroundColor: t.bg, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={t.ink} /></View>;
+  }
+  if (!user) return <><StatusBar style={t.dark ? 'light' : 'dark'} /><AuthScreen /></>;
+  return (
+    <StoreProvider key={user.uid} userId={user.uid}>
+      <Main />
+    </StoreProvider>
   );
 }

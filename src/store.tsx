@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { db } from './firebase';
-import { money, sampleState, STORE, uid } from './logic';
+import { freshState, money, STORE } from './logic';
 import type { State } from './logic';
 
 export type CloudStatus = 'connecting' | 'synced' | 'error';
@@ -27,7 +27,6 @@ type Ctx = {
 const StoreCtx = createContext<Ctx>(null as unknown as Ctx);
 export const useStore = () => useContext(StoreCtx);
 
-const DEVICE_KEY = 'pocket-pip-device';
 
 /** JSON string with sorted keys, so Firestore's field order doesn't matter. */
 function stable(v: unknown): string {
@@ -39,9 +38,15 @@ function stable(v: unknown): string {
   return JSON.stringify(v);
 }
 
-export function StoreProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<State>(sampleState);
-  const [ready, setReady] = useState(false);
+/**
+ * Budget data for one signed-in account. Mount it with key={userId} so switching accounts starts clean.
+ * A copy is kept on the phone (works offline) and synced to Firestore at users/{userId}.
+ */
+export function StoreProvider({ userId, children }: { userId: string; children: React.ReactNode }) {
+  const localKey = `${STORE}:${userId}`;
+  const [state, setState] = useState<State>(freshState);
+  const [localReady, setLocalReady] = useState(false);
+  const [hadLocal, setHadLocal] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -50,7 +55,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // --- Firebase ---
-  const [deviceId, setDeviceId] = useState<string | null>(null);
   const [cloud, setCloud] = useState<CloudStatus>('connecting');
   const [cloudReady, setCloudReady] = useState(false);
   const lastSynced = useRef<string | null>(null);
@@ -62,51 +66,38 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     toastTimer.current = setTimeout(() => setToastMsg(null), 1800);
   }, []);
 
-  // 1. Load from the phone (same as before)
+  // 1. Load this account's copy from the phone
   useEffect(() => {
     let active = true;
-    AsyncStorage.getItem(STORE)
+    AsyncStorage.getItem(localKey)
       .then(raw => {
         if (!active || !raw) return;
         const stored: unknown = JSON.parse(raw);
         if (!isStoredState(stored)) throw new Error('Saved data is invalid.');
         setState(stored);
+        setHadLocal(true);
       })
       .catch(() => { if (active) setLoadError(true); })
-      .finally(() => { if (active) setReady(true); });
+      .finally(() => { if (active) setLocalReady(true); });
     return () => { active = false; };
-  }, [loadAttempt]);
+  }, [loadAttempt, localKey]);
 
-  // 2. Save to the phone (same as before)
+  // 2. Save to the phone
   useEffect(() => {
-    if (!ready || loadError) return;
+    if (!localReady || loadError) return;
     let active = true;
-    AsyncStorage.setItem(STORE, JSON.stringify(state))
+    AsyncStorage.setItem(localKey, JSON.stringify(state))
       .then(() => { if (active) setSaveError(false); })
       .catch(() => { if (active) setSaveError(true); });
     return () => { active = false; };
-  }, [state, ready, loadError, saveAttempt]);
+  }, [state, localReady, loadError, saveAttempt, localKey]);
 
-  // 3. A unique ID for this phone → Firestore document users/{deviceId}
+  // 3. Real-time listener: cloud → app
   useEffect(() => {
-    AsyncStorage.getItem(DEVICE_KEY)
-      .then(async id => {
-        if (!id) {
-          id = 'device-' + uid() + uid();
-          await AsyncStorage.setItem(DEVICE_KEY, id);
-        }
-        setDeviceId(id);
-      })
-      .catch(() => setCloud('error'));
-  }, []);
-
-  // 4. Real-time listener: cloud → app
-  useEffect(() => {
-    if (!ready || loadError || !deviceId) return;
-    setCloud('connecting');
+    if (!localReady || loadError) return;
     firstSnap.current = true;
     const unsub = onSnapshot(
-      doc(db, 'users', deviceId),
+      doc(db, 'users', userId),
       snap => {
         if (snap.metadata.hasPendingWrites) return; // our own write, not confirmed yet
         setCloud('synced');
@@ -125,28 +116,31 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       () => setCloud('error'),
     );
     return unsub;
-  }, [ready, loadError, deviceId, toast]);
+  }, [localReady, loadError, userId, toast]);
 
-  // 5. App → cloud (0.5 s after a change)
+  // 4. App → cloud (0.5 s after a change)
   useEffect(() => {
-    if (!cloudReady || !deviceId) return;
+    if (!cloudReady) return;
     const clean = JSON.parse(JSON.stringify(state)); // Firestore rejects undefined
     const s = stable(clean);
     if (s === lastSynced.current) return;
     const t = setTimeout(() => {
       lastSynced.current = s;
-      setDoc(doc(db, 'users', deviceId), clean)
+      setDoc(doc(db, 'users', userId), clean)
         .then(() => { setCloud('synced'); console.log('☁️ Firestore-д хадгалагдлаа'); })
         .catch(e => { setCloud('error'); console.log('❌ Firestore алдаа:', e.message); });
     }, 500);
     return () => clearTimeout(t);
-  }, [state, cloudReady, deviceId]);
+  }, [state, cloudReady, userId]);
+
+  // On a phone that has never held this account, wait for the cloud copy (or a cloud error) before showing anything.
+  const ready = localReady && (hadLocal || loadError || cloudReady || cloud === 'error');
 
   const update = useCallback((fn: (s: State) => void) => {
     setState(prev => { const next: State = JSON.parse(JSON.stringify(prev)); fn(next); return next; });
   }, []);
   const retryLoad = useCallback(() => {
-    setReady(false);
+    setLocalReady(false);
     setLoadError(false);
     setLoadAttempt(attempt => attempt + 1);
   }, []);
