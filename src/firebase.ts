@@ -27,4 +27,6 @@ export const db = initializeFirestore(app, {
 addDoc(collection(db, "appOpens"), {
   openedAt: serverTimestamp(),
   platform: Platform.OS,
-}).then(() => console.log("✅ Firebase-д бичлэг нэмэгдлээ"));
+})
+  .then(() => console.log("✅ Firebase-д бичлэг нэмэгдлээ"))
+  .catch(e => console.log("❌ Firebase-д бичиж чадсангүй:", e.message));

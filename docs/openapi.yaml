@@ -1,0 +1,260 @@
+openapi: 3.0.3
+info:
+  title: Pocket Pip API
+  version: 1.0.0
+  description: |
+    Pocket Pip аппын ашигладаг Firebase REST API-ийн тодорхойлолт.
+
+    Апп өөрөө Firebase JavaScript SDK ашигладаг бөгөөд SDK нь доорх үйлчилгээнүүдтэй харилцдаг.
+    Тусдаа backend сервер байхгүй: бүртгэлийг Firebase Authentication, өгөгдлийг Cloud Firestore хариуцна.
+
+    Ашиглах дараалал:
+    1. `signUp` эсвэл `signInWithPassword` дуудаж `idToken`, `localId` авна.
+    2. `idToken`-ийг `Authorization: Bearer <idToken>` толгойд хийж Firestore-ийн `users/{uid}` баримтыг уншина, бичнэ.
+       `{uid}` нь `localId`-тай тэнцүү.
+servers:
+  - url: https://identitytoolkit.googleapis.com/v1
+    description: Firebase Authentication
+tags:
+  - name: Auth
+    description: Бүртгүүлэх, нэвтрэх, нууц үг сэргээх
+  - name: Budget
+    description: Хэрэглэгчийн төсвийн баримт (Cloud Firestore)
+paths:
+  /accounts:signUp:
+    post:
+      tags: [Auth]
+      operationId: signUp
+      summary: Шинэ бүртгэл үүсгэх
+      security: [{ apiKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Credentials' }
+      responses:
+        '200':
+          description: Бүртгэл үүслээ
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '400':
+          description: EMAIL_EXISTS, OPERATION_NOT_ALLOWED, WEAK_PASSWORD, INVALID_EMAIL
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /accounts:signInWithPassword:
+    post:
+      tags: [Auth]
+      operationId: signIn
+      summary: Имэйл, нууц үгээр нэвтрэх
+      security: [{ apiKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Credentials' }
+      responses:
+        '200':
+          description: Нэвтэрлээ
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '400':
+          description: INVALID_LOGIN_CREDENTIALS, USER_DISABLED, TOO_MANY_ATTEMPTS_TRY_LATER
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /accounts:sendOobCode:
+    post:
+      tags: [Auth]
+      operationId: sendPasswordReset
+      summary: Нууц үг сэргээх имэйл илгээх
+      security: [{ apiKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requestType, email]
+              properties:
+                requestType: { type: string, enum: [PASSWORD_RESET] }
+                email: { type: string, format: email }
+      responses:
+        '200':
+          description: Имэйл илгээгдлээ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  email: { type: string, format: email }
+        '400':
+          description: INVALID_EMAIL, MISSING_EMAIL
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /projects/pocketpip-eacaf/databases/(default)/documents/users/{uid}:
+    servers:
+      - url: https://firestore.googleapis.com/v1
+        description: Cloud Firestore
+    parameters:
+      - name: uid
+        in: path
+        required: true
+        description: Firebase Auth-ийн хэрэглэгчийн ID (`localId`)
+        schema: { type: string }
+    get:
+      tags: [Budget]
+      operationId: getBudget
+      summary: Өөрийн төсвийг унших
+      security: [{ idToken: [] }]
+      responses:
+        '200':
+          description: Төсвийн баримт
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BudgetDocument' }
+        '403':
+          description: PERMISSION_DENIED, өөр хүний баримт эсвэл нэвтрээгүй (firestore.rules нийтлэгдсэн үед)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: Баримт байхгүй
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+    patch:
+      tags: [Budget]
+      operationId: saveBudget
+      summary: Өөрийн төсвийг хадгалах (байхгүй бол үүсгэнэ)
+      security: [{ idToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BudgetDocument' }
+      responses:
+        '200':
+          description: Хадгалагдлаа
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BudgetDocument' }
+        '403':
+          description: PERMISSION_DENIED (firestore.rules нийтлэгдсэн үед)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+components:
+  securitySchemes:
+    apiKey:
+      type: apiKey
+      in: query
+      name: key
+      description: Firebase web API key (src/firebase.ts)
+    idToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: signUp эсвэл signInWithPassword-оос ирсэн idToken
+  schemas:
+    Credentials:
+      type: object
+      required: [email, password, returnSecureToken]
+      properties:
+        email: { type: string, format: email, example: saraa@example.com }
+        password: { type: string, format: password, minLength: 6 }
+        returnSecureToken: { type: boolean, example: true }
+    Session:
+      type: object
+      properties:
+        localId: { type: string, description: Хэрэглэгчийн uid }
+        email: { type: string, format: email }
+        idToken: { type: string, description: 1 цаг хүчинтэй JWT }
+        refreshToken: { type: string }
+        expiresIn: { type: string, example: '3600' }
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: integer, example: 400 }
+            message: { type: string, example: EMAIL_EXISTS }
+            status: { type: string, example: PERMISSION_DENIED }
+    BudgetDocument:
+      type: object
+      description: |
+        Firestore REST нь утга бүрийг төрлөөр нь боож дамжуулдаг, жишээ нь `{"integerValue": "30000"}`.
+        `fields` доторх бүтэц нь `Budget` схемтэй тохирно.
+      properties:
+        name: { type: string, readOnly: true }
+        fields:
+          type: object
+          additionalProperties: true
+          example:
+            v: { integerValue: '1' }
+            currency: { stringValue: MNT }
+            daily: { integerValue: '30000' }
+            coins: { integerValue: '14' }
+        createTime: { type: string, format: date-time, readOnly: true }
+        updateTime: { type: string, format: date-time, readOnly: true }
+    Budget:
+      type: object
+      description: Аппын дотоод өгөгдөл (src/logic.ts доторх State төрөл)
+      required: [v, sample, currency, daily, coins, started, entries, jars, deposits, claimed, owned, wear]
+      properties:
+        v: { type: integer, enum: [1] }
+        sample: { type: boolean, description: Жишээ өгөгдөл эсэх }
+        currency: { type: string, enum: [MNT, USD, EUR, GBP, KRW, JPY] }
+        daily: { type: number, description: Өдрийн төсөв, example: 30000 }
+        coins: { type: integer, example: 14 }
+        started: { type: string, format: date }
+        entries:
+          type: array
+          items: { $ref: '#/components/schemas/Entry' }
+        jars:
+          type: array
+          items: { $ref: '#/components/schemas/Jar' }
+        deposits:
+          type: array
+          items:
+            type: object
+            properties:
+              d: { type: string, format: date }
+              jar: { type: string }
+              amt: { type: number }
+        claimed:
+          type: object
+          additionalProperties: { type: boolean }
+        owned:
+          type: array
+          items: { $ref: '#/components/schemas/ItemId' }
+        wear:
+          type: object
+          properties:
+            hat: { type: string, nullable: true }
+            face: { type: string, nullable: true }
+            neck: { type: string, nullable: true }
+    Entry:
+      type: object
+      required: [id, d, cat, amt, note]
+      properties:
+        id: { type: string }
+        d: { type: string, format: date }
+        cat: { type: string, enum: [food, move, fun, shop, bills, other] }
+        amt: { type: number, example: 4800 }
+        note: { type: string, maxLength: 60, example: Хуушуур }
+    Jar:
+      type: object
+      required: [id, name, target, saved]
+      properties:
+        id: { type: string }
+        name: { type: string, example: Шинэ утас }
+        target: { type: number, example: 1200000 }
+        saved: { type: number, example: 340000 }
+    ItemId:
+      type: string
+      enum: [beanie, bow, party, shades, scarf, flowers, tophat, crown]

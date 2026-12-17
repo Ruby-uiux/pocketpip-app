@@ -38,6 +38,7 @@ export function authMessage(e: unknown): string {
     case 'auth/user-not-found': return 'Email or password is incorrect.';
     case 'auth/too-many-requests': return 'Too many tries. Wait a minute and try again.';
     case 'auth/network-request-failed': return 'No internet connection. Check it and try again.';
+    case 'auth/configuration-not-found':
     case 'auth/operation-not-allowed': return 'Email sign-up is turned off in Firebase. Enable Email/Password in the Firebase console.';
     default: return 'Something went wrong. Please try again.';
   }
