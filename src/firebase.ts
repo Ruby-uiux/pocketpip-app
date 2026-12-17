@@ -8,12 +8,12 @@ import {
 import { Platform } from "react-native";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyBkOV3e09q5uLtlqkRB264z3SWnDTxFNvQ",
-  authDomain: "pocketpip-eacaf.firebaseapp.com",
-  projectId: "pocketpip-eacaf",
-  storageBucket: "pocketpip-eacaf.firebasestorage.app",
-  messagingSenderId: "925851150854",
-  appId: "1:925851150854:web:72be4a8c8b4ec41cbd7187",
+  apiKey: "AIzaSyBQG9T8TQs5ioj46ZLQ0BxqJpfPRAY0lvQ",
+  authDomain: "pocket-pip.firebaseapp.com",
+  projectId: "pocket-pip",
+  storageBucket: "pocket-pip.firebasestorage.app",
+  messagingSenderId: "354911468589",
+  appId: "1:354911468589:web:2fc0344c373a264b1c0ca4",
 };
 
 export const app = initializeApp(firebaseConfig);

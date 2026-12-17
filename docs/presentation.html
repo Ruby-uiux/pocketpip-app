@@ -292,7 +292,7 @@ pre i{font-style:normal;color:var(--coin)}pre u{text-decoration:none;color:var(-
 
 <section class="s pinkbg" data-n="Одоо Firebase холболтыг шууд шалгаж үзүүлье. Энэ товч дарахад энэ хуудас миний Firebase төсөл рүү бодит хүсэлт явуулна. Эхнийх нь бүртгэлийн үйлчилгээ асаалттай эсэх, хоёр дахь нь нэвтрээгүй хүн өгөгдөл уншиж чадах эсэхийг шалгана. (Интернэт хэрэгтэй. Үүний дараа Firebase console болон утсан дээрх аппаа нээж үзүүлнэ.)">
   <h2 data-a>Firebase холболтыг одоо шууд шалгая</h2>
-  <div class="live"><div><b>Бүртгэлийн үйлчилгээ</b><span>Firebase Authentication pocketpip-eacaf төсөл дээр хариулж байна уу?</span><output id="o1">Товчийг дарж бодит хүсэлт явуулна</output></div>
+  <div class="live"><div><b>Бүртгэлийн үйлчилгээ</b><span>Firebase Authentication pocket-pip төсөл дээр хариулж байна уу?</span><output id="o1">Товчийг дарж бодит хүсэлт явуулна</output></div>
   <div><b>Өгөгдлийн хамгаалалт</b><span>Нэвтрээгүй хүн хэрэглэгчдийн төсвийг уншиж чадах уу?</span><output id="o2">Товчийг дарж бодит хүсэлт явуулна</output></div></div>
   <button class="go" id="go">Firebase руу хүсэлт явуулах</button>
 </section>
@@ -389,13 +389,13 @@ const LIVE={
 };
 
 /* ---- real Firebase check (read only) ---- */
-const KEY="AIzaSyBkOV3e09q5uLtlqkRB264z3SWnDTxFNvQ";
+const KEY="AIzaSyBQG9T8TQs5ioj46ZLQ0BxqJpfPRAY0lvQ";
 const say=(id,c,t)=>{$(id).className=c;$(id).textContent=t};
 $("go").onclick=async()=>{$("go").blur();say("o1","","Хүсэлт явуулж байна…");say("o2","","Хүсэлт явуулж байна…");
  const ask=async u=>{const t=performance.now(),r=await fetch(u,{signal:AbortSignal.timeout(15000)});return{r,ms:Math.round(performance.now()-t)}};
  const off="Холбогдож чадсангүй. Интернэтээ шалгаад дахин дарна уу.";
  ask("https://www.googleapis.com/identitytoolkit/v3/relyingparty/getProjectConfig?key="+KEY).then(async({r,ms})=>{const j=await r.json();r.ok?say("o1","ok",`Холбогдсон: ${ms} мс-д хариулсан\nТөслийн дугаар: ${j.projectId}\nДомэйн: ${(j.authorizedDomains||[]).slice(-1)}`):say("o1","no","Firebase алдаа буцаалаа: "+(j.error?.message||r.status))}).catch(()=>say("o1","no",off));
- ask("https://firestore.googleapis.com/v1/projects/pocketpip-eacaf/databases/(default)/documents/users?pageSize=1&mask.fieldPaths=v&key="+KEY).then(({r,ms})=>r.status==403?say("o2","ok",`Чадахгүй. Firestore татгалзсан (403), ${ms} мс\nДүрэм ажиллаж байна`):r.ok?say("o2","no","Чадаж байна (200)\nfirestore.rules-ийг Firebase console дээр нийтлэх шаардлагатай"):say("o2","no","Хариу: "+r.status)).catch(()=>say("o2","no",off));
+ ask("https://firestore.googleapis.com/v1/projects/pocket-pip/databases/(default)/documents/users?pageSize=1&mask.fieldPaths=v&key="+KEY).then(({r,ms})=>r.status==403?say("o2","ok",`Чадахгүй. Firestore татгалзсан (403), ${ms} мс\nДүрэм ажиллаж байна`):r.ok?say("o2","no","Чадаж байна (200)\nfirestore.rules-ийг Firebase console дээр нийтлэх шаардлагатай"):say("o2","no","Хариу: "+r.status)).catch(()=>say("o2","no",off));
 };
 
 /* ---- navigation ---- */

@@ -95,7 +95,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-  /projects/pocketpip-eacaf/databases/(default)/documents/users/{uid}:
+  /projects/pocket-pip/databases/(default)/documents/users/{uid}:
     servers:
       - url: https://firestore.googleapis.com/v1
         description: Cloud Firestore
